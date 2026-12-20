@@ -1,0 +1,73 @@
+name: ellwood-release
+
+# Fork release (FORK.md): on a v<upstream>-ellwood.<n> tag, run the same checks as
+# ellwood-ci, pack the npm tarball, attest its build provenance, and publish a GitHub
+# release with the tarball and its checksums. Nothing is published to npm, ghcr or
+# the MCP Registry; consumers stage the tarball through Artifact Keeper and pin its
+# integrity.
+on:
+  push:
+    tags:
+      - 'v*-ellwood.*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check the tag matches package.json
+        run: |
+          set -euo pipefail
+          VER="$(node -p 'require("./package.json").version')"
+          test "v${VER}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package.json ${VER}"; exit 1; }
+
+      - name: Install, generate, check, build and test (as ellwood-ci)
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm run generate
+          git diff --exit-code
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm run build
+          npm test
+          npm audit --omit=dev --omit=optional --audit-level=low
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          npm pack --json --pack-destination release > release/pack.json
+          TGZ="$(node -p 'require("./release/pack.json")[0].filename')"
+          node -p 'require("./release/pack.json")[0].integrity' > release/integrity.txt
+          (cd release && sha256sum "${TGZ}" > SHA256SUMS && sha512sum "${TGZ}" > SHA512SUMS)
+          rm release/pack.json
+          ls -l release
+          cat release/SHA256SUMS release/integrity.txt
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.tgz
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/*.tgz release/SHA256SUMS release/SHA512SUMS release/integrity.txt \
+            --verify-tag --title "${GITHUB_REF_NAME}" \
+            --notes "Fork release of Softeria/ms-365-mcp-server (see FORK.md). npm tarball of @ellwoodevidence/ms-365-mcp-server, not published to npm. integrity.txt is the npm lockfile integrity; build provenance attested (gh attestation verify <file> --repo ${GITHUB_REPOSITORY})."

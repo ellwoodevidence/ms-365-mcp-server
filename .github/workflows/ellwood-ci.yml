@@ -1,0 +1,46 @@
+name: ellwood-ci
+
+# Fork CI (FORK.md): upstream's checks on the ellwood release branch, plus an audit
+# of the dependencies a release actually ships (no dev, no optional).
+on:
+  pull_request:
+    branches: [ellwood]
+  push:
+    branches: [ellwood]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install (no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Generate the Graph client and check it matches the commit
+        run: |
+          set -euo pipefail
+          npm run generate
+          git diff --exit-code
+
+      - name: Lint, format, typecheck, build, test (as upstream CI)
+        run: |
+          set -euo pipefail
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Audit the shipped dependencies
+        run: npm audit --omit=dev --omit=optional --audit-level=low
