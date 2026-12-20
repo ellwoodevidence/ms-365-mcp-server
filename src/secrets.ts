@@ -6,7 +6,15 @@
  */
 
 import logger from './logger.js';
-import { parseCloudType, getDefaultClientId, type CloudType } from './cloud-config.js';
+import {
+  parseCloudType,
+  getDefaultClientId,
+  DEFAULT_CLIENT_IDS,
+  type CloudType,
+} from './cloud-config.js';
+
+// The same set app-mode.ts refuses; kept here so importing secrets.ts doesn't load app mode.
+const NON_TENANT_AUTHORITIES = new Set(['common', 'organizations', 'consumers']);
 
 /**
  * Configuration values that can be retrieved from secrets storage.
@@ -120,8 +128,37 @@ export async function getSecrets(): Promise<AppSecrets> {
   }
 
   const provider = createSecretsProvider();
-  cachedSecrets = await provider.getSecrets();
+  const secrets = await provider.getSecrets();
+  assertOwnAppRegistration(secrets);
+  cachedSecrets = secrets;
   return cachedSecrets;
+}
+
+/**
+ * MS365_MCP_REQUIRE_OWN_APP=true: refuse to run on a built-in client ID or a tenant-independent
+ * authority. Without it, an unset MS365_MCP_CLIENT_ID silently falls back to the project's
+ * multi-tenant app, so users consent to a third party's app registration in their tenant, and an
+ * unset MS365_MCP_TENANT_ID signs in through /common. Off by default, so nothing changes unless
+ * a deployment opts in.
+ */
+export function assertOwnAppRegistration(
+  secrets: AppSecrets,
+  env: typeof process.env = process.env
+): void {
+  if (env.MS365_MCP_REQUIRE_OWN_APP !== 'true') return;
+  const builtIn = new Set(
+    Object.values(DEFAULT_CLIENT_IDS).map((id) => (id as string).toLowerCase())
+  );
+  if (!secrets.clientId || builtIn.has(secrets.clientId.toLowerCase())) {
+    throw new Error(
+      'MS365_MCP_REQUIRE_OWN_APP is set but no client ID of your own is configured: set MS365_MCP_CLIENT_ID to your app registration (the built-in client IDs are refused).'
+    );
+  }
+  if (!secrets.tenantId || NON_TENANT_AUTHORITIES.has(secrets.tenantId.toLowerCase())) {
+    throw new Error(
+      'MS365_MCP_REQUIRE_OWN_APP is set but no tenant is configured: set MS365_MCP_TENANT_ID to your tenant ID (common, organizations and consumers are refused).'
+    );
+  }
 }
 
 /**
