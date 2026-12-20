@@ -1,5 +1,5 @@
 {
-  "name": "@softeria/ms-365-mcp-server",
+  "name": "@ellwoodevidence/ms-365-mcp-server",
   "mcpName": "io.github.Softeria/ms-365-mcp-server",
   "version": "0.0.0-development",
   "description": " A Model Context Protocol (MCP) server for interacting with Microsoft 365 and Office services through the Graph API",
@@ -82,6 +82,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Softeria/ms-365-mcp-server.git"
+    "url": "https://github.com/ellwoodevidence/ms-365-mcp-server.git"
   }
 }
