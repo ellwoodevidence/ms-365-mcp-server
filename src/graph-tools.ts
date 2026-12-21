@@ -179,6 +179,10 @@ interface EndpointConfig {
   // plus an MCP blob resource (capped by MS365_MCP_BLOB_MAX_BYTES); it takes an optional fileName.
   blobOutput?: boolean;
   readOnly?: boolean; // When true, allow this endpoint in read-only mode even if method is not GET
+  // Fork: a POST that only adds new content (a chat or channel message, a new chat):
+  // annotated destructiveHint false and outside the confirm gate. Unlike readOnly it
+  // stays off the --read-only surface.
+  nonDestructive?: boolean;
   presets?: string[]; // Presets this endpoint belongs to (mail, outlook, personal, ...)
   // JSON Schema for the request body of an endpoint that Microsoft has NOT published
   // in its OpenAPI metadata. Consumed at generate time by bin/modules/simplified-openapi.mjs

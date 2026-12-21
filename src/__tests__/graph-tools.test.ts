@@ -5368,6 +5368,14 @@ describe('graph-tools', () => {
       expect(isDestructiveOperation('POST', { readOnly: true } as any)).toBe(false);
     });
 
+    it('returns false for POST endpoints flagged nonDestructive, and only for POST', async () => {
+      const { isDestructiveOperation } = await loadModule();
+      expect(isDestructiveOperation('POST', { nonDestructive: true } as any)).toBe(false);
+      expect(isDestructiveOperation('PATCH', { nonDestructive: true } as any)).toBe(true);
+      expect(isDestructiveOperation('PUT', { nonDestructive: true } as any)).toBe(true);
+      expect(isDestructiveOperation('DELETE', { nonDestructive: true } as any)).toBe(true);
+    });
+
     it('still returns true for PATCH/DELETE even if config.readOnly is set (should not happen but defensive)', async () => {
       const { isDestructiveOperation } = await loadModule();
       expect(isDestructiveOperation('PATCH', { readOnly: true } as any)).toBe(true);

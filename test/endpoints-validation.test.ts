@@ -40,6 +40,7 @@ interface Endpoint {
   maxTop?: number;
   nameFilter?: boolean;
   mentionShorthand?: boolean;
+  nonDestructive?: boolean;
   fixedBody?: Record<string, unknown>;
   bodyParams?: Record<string, BodyParam>;
   descriptionOverride?: string;
@@ -645,6 +646,26 @@ describe('endpoints.json validation', () => {
         if (e.mentionShorthand) {
           expect(['post', 'patch'], `${e.toolName} mentionShorthand`).toContain(e.method);
         }
+      }
+    });
+
+    // Fork: nonDestructive marks a POST that only adds new content as a write rather than
+    // destructive (MCP destructiveHint false, outside the confirm gate). Keep it to the
+    // Teams message tools, which change or remove nothing that exists.
+    it('puts nonDestructive only on the Teams message POSTs', () => {
+      const flagged = endpoints
+        .filter((e) => e.nonDestructive)
+        .map((e) => e.toolName)
+        .sort();
+      expect(flagged).toEqual([
+        'create-chat',
+        'reply-to-channel-message',
+        'send-channel-message',
+        'send-chat-message',
+      ]);
+      for (const e of endpoints.filter((x) => x.nonDestructive)) {
+        expect(e.method, `${e.toolName} nonDestructive`).toBe('post');
+        expect(e.readOnly, `${e.toolName} nonDestructive`).toBeFalsy();
       }
     });
   });
