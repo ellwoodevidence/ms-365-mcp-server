@@ -8,13 +8,17 @@
 /** Minimal subset of EndpointConfig needed to classify destructiveness. */
 export interface DestructiveCheckConfig {
   readOnly?: boolean;
+  nonDestructive?: boolean;
 }
 
 /**
  * A Graph operation is destructive when the HTTP method mutates server state.
  * POST endpoints flagged `readOnly` in endpoints.json (e.g. get-schedule,
  * find-meeting-times) are treated as non-destructive because they are queries
- * dressed as POST for body-based parameters.
+ * dressed as POST for body-based parameters. POST endpoints flagged
+ * `nonDestructive` (fork: Teams chat and channel messages, a new chat) only add
+ * new content and change or remove nothing that exists, so they are writes but
+ * not destructive; unlike `readOnly` they stay off the --read-only surface.
  */
 export function isDestructiveOperation(
   method: string,
@@ -22,7 +26,7 @@ export function isDestructiveOperation(
 ): boolean {
   const upper = method.toUpperCase();
   if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(upper)) return false;
-  if (upper === 'POST' && config?.readOnly) return false;
+  if (upper === 'POST' && (config?.readOnly || config?.nonDestructive)) return false;
   return true;
 }
 
