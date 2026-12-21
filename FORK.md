@@ -25,6 +25,15 @@ drops its copy.
   `organizations`, `consumers`). Without it, an unset `MS365_MCP_CLIENT_ID`
   silently falls back to the upstream project's multi-tenant app. Ellwood's
   image always sets it. This change is offered upstream.
+- **Teams message tools are writes, not destructive:** `create-chat`,
+  `send-chat-message`, `send-channel-message` and `reply-to-channel-message`
+  carry `nonDestructive` in `endpoints.json`, so they're annotated
+  `destructiveHint: false` (and skip the `MS365_MCP_REQUIRE_CONFIRM` gate). They
+  only add new content and change or remove nothing that exists. Paperclip ranks
+  a destructive tool for a formal board approval on top of the inline one, which
+  Ellwood wants only for edits and deletes. Fork-only: a policy choice.
+- **`create-chat` scopes:** `Chat.Create` or `Chat.ReadWrite` (alternatives),
+  not both, so a connection consented for `Chat.Create` alone gets the tool.
 - **Dependencies:** `semver` 7.8.6 (GHSA-rfgr-cjwv-66j6), from upstream's
   Dependabot.
 - **Workflows:** upstream's `release.yml` and `build.yml` are removed on this
